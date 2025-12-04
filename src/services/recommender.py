@@ -94,18 +94,38 @@ class MovieRecommender:
         
         return results
 
-    def recommend_filtered(self, query: str, top_k: int = 5, genre_filter: str = None, min_year: int = None):
-        """Recomendación con filtros adicionales"""
-        # 1. Búsqueda vectorial amplia (top_k * 3)
-        results = self.recommend(query, top_k * 3)
+    def recommend_filtered(
+        self, 
+        query: str, 
+        top_k: int = 5,
+        genres: List[str] = None,
+        min_year: int = None,
+        max_year: int = None,
+        min_score: float = 0.0
+    ):
+        """Recomendación con filtros de metadata"""
+        # Búsqueda vectorial amplia
+        results = self.recommend(query, top_k * 5)
         
-        # 2. Aplicar filtros
+        # Aplicar filtros
         filtered = []
         for movie in results:
-            if genre_filter and genre_filter.lower() not in movie.genres.lower():
-                continue
+            # Filtro por género
+            if genres:
+                movie_genres = movie.genres.lower()
+                if not any(g.lower() in movie_genres for g in genres):
+                    continue
+            
+            # Filtro por año
             if min_year and (movie.year is None or movie.year < min_year):
                 continue
+            if max_year and (movie.year is None or movie.year > max_year):
+                continue
+            
+            # Filtro por score mínimo
+            if movie.score < min_score:
+                continue
+            
             filtered.append(movie)
             if len(filtered) >= top_k:
                 break

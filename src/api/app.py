@@ -1,6 +1,3 @@
-"""
-FastAPI Application con mejores prácticas de producción 2025
-"""
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
