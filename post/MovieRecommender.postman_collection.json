@@ -1,0 +1,78 @@
+{
+  "info": {
+    "name": "Movie Recommender API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/health",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "health"]
+        }
+      }
+    },
+    {
+      "name": "Recommendations by Description",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"query\": \"A detective solving a murder mystery in a small town\",\n  \"top_k\": 5\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/recommendations/",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "recommendations", ""]
+        }
+      }
+    },
+    {
+      "name": "Search by Query String",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/recommendations/search?q=space alien thriller&limit=5",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "recommendations", "search"],
+          "query": [
+            {"key": "q", "value": "space alien thriller"},
+            {"key": "limit", "value": "5"}
+          ]
+        }
+      }
+    },
+    {
+      "name": "Similar Movies by Index",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/recommendations/by-movie/0?top_k=5",
+          "host": ["{{base_url}}"],
+          "path": ["api", "v1", "recommendations", "by-movie", "0"],
+          "query": [
+            {"key": "top_k", "value": "5"}
+          ]
+        }
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000"
+    }
+  ]
+}

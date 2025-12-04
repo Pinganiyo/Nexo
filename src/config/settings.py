@@ -1,0 +1,31 @@
+from pathlib import Path
+from dotenv import load_dotenv
+import os
+
+# Cargar variables de entorno
+load_dotenv()
+
+# Paths principales
+PROJECT_ROOT = Path(__file__).parent.parent.parent
+DATA_RAW_PATH = PROJECT_ROOT / os.getenv("DATA_RAW_PATH", "data/raw")
+DATA_PROCESSED_PATH = PROJECT_ROOT / os.getenv("DATA_PROCESSED_PATH", "data/processed")
+
+# Crear directorios si no existen
+DATA_RAW_PATH.mkdir(parents=True, exist_ok=True)
+DATA_PROCESSED_PATH.mkdir(parents=True, exist_ok=True)
+
+# Archivos de datos
+MOVIES_PARQUET = DATA_PROCESSED_PATH / "movies.parquet"
+EMBEDDINGS_FILE = DATA_PROCESSED_PATH / "movie_embeddings.npy"
+FAISS_INDEX_FILE = DATA_PROCESSED_PATH / "movie_index.faiss"
+
+# Configuración del dataset
+HF_DATASET_NAME = os.getenv("HF_DATASET_NAME", "timashan/movies-cinemagoer")
+
+# Configuración del modelo de embeddings
+EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
+EMBEDDING_BATCH_SIZE = int(os.getenv("EMBEDDING_BATCH_SIZE", "64"))
+EMBEDDING_DIMENSION = int(os.getenv("EMBEDDING_DIMENSION", "384"))
+
+# Configuración de FAISS
+INDEX_TYPE = os.getenv("INDEX_TYPE", "flatIP")
