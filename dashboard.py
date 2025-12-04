@@ -1,16 +1,17 @@
 import streamlit as st
 import requests
 import pandas as pd
+import plotly.express as px
+import numpy as np
 
 st.set_page_config(page_title="Movie Recommender", page_icon="🎬", layout="wide")
 
-st.title("🎬 Movie Recommender Dashboard")
-st.markdown("Búsqueda semántica de películas con IA")
-
 API_BASE = "http://localhost:8000/api/v1"
 
-# Sidebar con configuración
-with st.sidebar:
+# Tabs
+tab1, tab2 = st.tabs(["🔍 Búsqueda", "📊 Visualización"])
+
+with tab1:
     st.header("⚙️ Configuración")
     limit = st.slider("Número de resultados", 1, 20, 5)
     
@@ -66,3 +67,34 @@ if st.button("Buscar", type="primary") or query:
                 st.error(f"Error: {e}")
     else:
         st.warning("La búsqueda debe tener al menos 10 caracteres")
+
+with tab2:
+    st.header("📊 Visualización de Vecindario")
+    
+    movie_idx = st.number_input("Índice de película", min_value=0, max_value=6350, value=0)
+    n_neighbors = st.slider("Número de vecinos", 5, 50, 20)
+    
+    if st.button("Visualizar"):
+        with st.spinner("Generando visualización..."):
+            response = requests.get(
+                f"{API_BASE}/recommendations/visualize/neighbors/{movie_idx}",
+                params={"n_neighbors": n_neighbors}
+            )
+            data = response.json()
+            
+            df_viz = pd.DataFrame(data["movies"])
+            
+            fig = px.scatter(
+                df_viz,
+                x="x",
+                y="y",
+                color="is_target",
+                hover_data=["title", "year", "genres"],
+                title=f"Vecindario de: {data['target_movie']}",
+                labels={"is_target": "Película objetivo"},
+                width=900,
+                height=600
+            )
+            
+            fig.update_traces(marker=dict(size=12))
+            st.plotly_chart(fig, use_container_width=True)

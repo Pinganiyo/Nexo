@@ -346,3 +346,99 @@ def get_filtered_recommendations(
             status_code=500,
             detail=f"Error aplicando filtros: {str(e)}"
         )
+
+@router.get("/visualize/neighbors/{movie_index}")
+def visualize_movie_neighbors(
+    movie_index: int,
+    n_neighbors: int = Query(20, ge=5, le=100),
+    recommender: MovieRecommender = Depends(get_recommender)
+):
+    """
+    Retorna coordenadas 2D de una película y sus vecinos más cercanos
+    para visualización en frontend
+    
+    **Uso:** Dibuja un gráfico de dispersión mostrando similitud espacial
+    """
+    from sklearn.decomposition import PCA
+    
+    if movie_index < 0 or movie_index >= len(recommender.df):
+        raise HTTPException(status_code=404, detail="Película no encontrada")
+    
+    # Obtener vecinos
+    similar = recommender.recommend_by_movie_id(movie_index, n_neighbors)
+    neighbor_indices = [recommender.df[recommender.df['title'] == m.title].index[0] for m in similar]
+    
+    # Añadir película objetivo
+    all_indices = [movie_index] + neighbor_indices
+    
+    # Reducir a 2D con PCA (rápido)
+    embeddings_subset = recommender.embeddings[all_indices]
+    pca = PCA(n_components=2)
+    coords_2d = pca.fit_transform(embeddings_subset)
+    
+    # Construir respuesta
+    results = []
+    for i, idx in enumerate(all_indices):
+        movie = recommender.df.iloc[idx]
+        results.append({
+            "title": movie["title"],
+            "year": movie.get("year"),
+            "genres": movie.get("genres"),
+            "x": float(coords_2d[i, 0]),
+            "y": float(coords_2d[i, 1]),
+            "is_target": i == 0
+        })
+    
+    return {
+        "target_movie": results[0]["title"],
+        "n_neighbors": len(results) - 1,
+        "movies": results
+    }
+
+@router.get("/visualize/neighbors/{movie_index}")
+def visualize_movie_neighbors(
+    movie_index: int,
+    n_neighbors: int = Query(20, ge=5, le=100),
+    recommender: MovieRecommender = Depends(get_recommender)
+):
+    """
+    Retorna coordenadas 2D de una película y sus vecinos más cercanos
+    para visualización en frontend
+    
+    **Uso:** Dibuja un gráfico de dispersión mostrando similitud espacial
+    """
+    from sklearn.decomposition import PCA
+    
+    if movie_index < 0 or movie_index >= len(recommender.df):
+        raise HTTPException(status_code=404, detail="Película no encontrada")
+    
+    # Obtener vecinos
+    similar = recommender.recommend_by_movie_id(movie_index, n_neighbors)
+    neighbor_indices = [recommender.df[recommender.df['title'] == m.title].index[0] for m in similar]
+    
+    # Añadir película objetivo
+    all_indices = [movie_index] + neighbor_indices
+    
+    # Reducir a 2D con PCA (rápido)
+    embeddings_subset = recommender.embeddings[all_indices]
+    pca = PCA(n_components=2)
+    coords_2d = pca.fit_transform(embeddings_subset)
+    
+    # Construir respuesta
+    results = []
+    for i, idx in enumerate(all_indices):
+        movie = recommender.df.iloc[idx]
+        results.append({
+            "title": movie["title"],
+            "year": movie.get("year"),
+            "genres": movie.get("genres"),
+            "x": float(coords_2d[i, 0]),
+            "y": float(coords_2d[i, 1]),
+            "is_target": i == 0
+        })
+    
+    return {
+        "target_movie": results[0]["title"],
+        "n_neighbors": len(results) - 1,
+        "movies": results
+    }
