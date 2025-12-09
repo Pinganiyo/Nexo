@@ -2,6 +2,11 @@
 Script 4: Construir índice FAISS
 Ejecutar: python scripts/04_build_index.py
 """
+import sys
+from pathlib import Path
+project_root = Path(__file__).parent.parent
+sys.path.insert(0, str(project_root))
+
 from src.embeddings.indexer import build_faiss_index
 
 if __name__ == "__main__":

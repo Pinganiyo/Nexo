@@ -19,6 +19,36 @@ MOVIES_PARQUET = DATA_PROCESSED_PATH / "movies.parquet"
 EMBEDDINGS_FILE = DATA_PROCESSED_PATH / "movie_embeddings.npy"
 FAISS_INDEX_FILE = DATA_PROCESSED_PATH / "movie_index.faiss"
 
+# Multi-strategy embedding files
+EMBEDDINGS_DIR = DATA_PROCESSED_PATH / "embeddings"
+EMBEDDINGS_DIR.mkdir(parents=True, exist_ok=True)
+
+def get_embedding_file(strategy: str) -> Path:
+    """Get embedding file path for a specific strategy"""
+    if strategy == "full":
+        return EMBEDDINGS_FILE  # Default location for backward compatibility
+    return EMBEDDINGS_DIR / f"embeddings_{strategy}.npy"
+
+def get_index_file(strategy: str) -> Path:
+    """Get FAISS index file path for a specific strategy"""
+    if strategy == "full":
+        return FAISS_INDEX_FILE  # Default location for backward compatibility
+    return EMBEDDINGS_DIR / f"index_{strategy}.faiss"
+
+def get_cluster_files(strategy: str) -> dict:
+    """Get cluster-related file paths for a specific strategy"""
+    if strategy == "full":
+        return {
+            "labels": DATA_PROCESSED_PATH / "cluster_labels.npy",
+            "centroids": DATA_PROCESSED_PATH / "cluster_centroids.npy",
+            "umap": DATA_PROCESSED_PATH / "umap_coords.npy",
+        }
+    return {
+        "labels": EMBEDDINGS_DIR / f"cluster_labels_{strategy}.npy",
+        "centroids": EMBEDDINGS_DIR / f"cluster_centroids_{strategy}.npy",
+        "umap": EMBEDDINGS_DIR / f"umap_coords_{strategy}.npy",
+    }
+
 # Configuración del dataset
 HF_DATASET_NAME = os.getenv("HF_DATASET_NAME", "timashan/movies-cinemagoer")
 
