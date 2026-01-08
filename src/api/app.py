@@ -14,7 +14,7 @@ from src.api.exceptions import (
     validation_exception_handler,
     general_exception_handler
 )
-from src.api.routes import recommendations, health, clusters
+from src.api.routes import recommendations, health, clusters, export
 from src.api.dependencies import get_recommender
 import logging
 
@@ -78,6 +78,7 @@ app.add_exception_handler(Exception, general_exception_handler)
 app.include_router(health.router, prefix="/api/v1", tags=["health"])
 app.include_router(recommendations.router, prefix="/api/v1", tags=["recommendations"])
 app.include_router(clusters.router, prefix="/api/v1", tags=["clusters"])
+app.include_router(export.router, prefix="/api/v1", tags=["export"])
 
 
 @app.get("/", tags=["root"])
@@ -93,6 +94,7 @@ def root():
             "health": "/api/v1/health",
             "recommendations": "/api/v1/recommendations",
             "clusters": "/api/v1/clusters",
+            "export": "/api/v1/export",
             "docs": "/docs",
             "redoc": "/redoc"
         }
