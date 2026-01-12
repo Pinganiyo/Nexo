@@ -1,0 +1,11 @@
+{
+  "genre_plot": {
+    "name": "Genre + Plot",
+    "description": "",
+    "fields": [
+      "genres",
+      "plot outline"
+    ],
+    "template": "Genres: {genres}. Plot: {plot outline}"
+  }
+}

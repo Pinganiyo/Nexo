@@ -18,4 +18,5 @@ slowapi>=0.1.9
 python-multipart>=0.0.6
 
 # Dashboard
-streamlit>=1.28.0
+streamlit>=1.35.0
+psutil>=7.1.3

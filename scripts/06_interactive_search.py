@@ -19,7 +19,7 @@ def main():
             print("👋 ¡Hasta luego!")
             break
         
-        if len(query) < 10:
+        if len(query) < 2:
             print("⚠️  La descripción debe tener al menos 10 caracteres")
             continue
         

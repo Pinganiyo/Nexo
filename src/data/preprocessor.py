@@ -112,8 +112,56 @@ EMBEDDING_STRATEGIES = {
         "description": "Auteur style clustering",
         "fields": ["director", "genres"],
         "template": "Directed by {director}. Genres: {genres}."
+    },
+    "optimized": {
+        "name": "Content Optimized",
+        "description": "Best balance for content similarity (Title + Genres + Plot)",
+        "fields": ["title", "genres", "plot outline"],
+        "template": "Title: {title}. Genres: {genres}. Story: {plot outline}"
     }
 }
+
+import json
+from pathlib import Path
+from src.config.settings import PROJECT_ROOT
+
+STRATEGIES_FILE = PROJECT_ROOT / "data" / "strategies.json"
+
+def load_custom_strategies():
+    """Load custom strategies from JSON file and merge with defaults"""
+    if STRATEGIES_FILE.exists():
+        try:
+            with open(STRATEGIES_FILE, "r") as f:
+                custom = json.load(f)
+                return {**EMBEDDING_STRATEGIES, **custom}
+        except Exception as e:
+            print(f"⚠️ Error loading strategies.json: {e}")
+    return EMBEDDING_STRATEGIES
+
+def save_custom_strategy(key: str, data: dict):
+    """Save a new strategy to the JSON file"""
+    # Load existing custom strategies
+    custom = {}
+    if STRATEGIES_FILE.exists():
+        try:
+            with open(STRATEGIES_FILE, "r") as f:
+                custom = json.load(f)
+        except:
+            custom = {}
+            
+    # Update
+    custom[key] = data
+    
+    # Save
+    with open(STRATEGIES_FILE, "w") as f:
+        json.dump(custom, f, indent=2)
+        
+    # Update in-memory dict (hacky but works for current process)
+    EMBEDDING_STRATEGIES[key] = data
+    return True
+
+# Initialize strategies on module load
+EMBEDDING_STRATEGIES = load_custom_strategies()
 
 
 def build_embedding_text(row: pd.Series, strategy: str = "full") -> str:

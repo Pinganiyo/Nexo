@@ -53,9 +53,12 @@ def get_cluster_files(strategy: str) -> dict:
 HF_DATASET_NAME = os.getenv("HF_DATASET_NAME", "timashan/movies-cinemagoer")
 
 # Configuración del modelo de embeddings
-EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
+# Configuración de Modelos
+# "all-MiniLM-L6-v2" es rápido (384 dim), pero "all-mpnet-base-v2" (768 dim) es mucho mejor para semántica.
+# Dado que generamos offline, la velocidad de inferencia no es crítica, priorizamos calidad.
+EMBEDDING_MODEL = "all-mpnet-base-v2" 
 EMBEDDING_BATCH_SIZE = int(os.getenv("EMBEDDING_BATCH_SIZE", "64"))
-EMBEDDING_DIMENSION = int(os.getenv("EMBEDDING_DIMENSION", "384"))
+EMBEDDING_DIMENSION = 768 # Actualizado para mpnet (era 384 para MiniLM)
 
 # Configuración de FAISS
 INDEX_TYPE = os.getenv("INDEX_TYPE", "flatIP")

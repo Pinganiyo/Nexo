@@ -78,6 +78,8 @@ app.add_exception_handler(Exception, general_exception_handler)
 app.include_router(health.router, prefix="/api/v1", tags=["health"])
 app.include_router(recommendations.router, prefix="/api/v1", tags=["recommendations"])
 app.include_router(clusters.router, prefix="/api/v1", tags=["clusters"])
+from src.api.routes import strategies
+app.include_router(strategies.router, prefix="/api/v1", tags=["strategies"])
 
 
 @app.get("/", tags=["root"])

@@ -22,15 +22,19 @@ router = APIRouter(prefix="/recommendations")
 def get_recommendations(
     request: Request,
     req_body: RecommendationRequest,
-    recommender: MovieRecommender = Depends(get_recommender)
 ):
     """
     Obtiene recomendaciones basadas en una descripción textual
-    
-    **Rate Limit:** 30 requests/minuto por IP
     """
     try:
-        results = recommender.recommend(req_body.query, req_body.top_k)
+        # Get specific recommender for the requested strategy
+        recommender = get_recommender(req_body.strategy)
+        
+        results = recommender.recommend(
+            req_body.query, 
+            req_body.top_k, 
+            quality_weight=req_body.quality_weight
+        )
         
         return RecommendationResponse(
             query=req_body.query,
@@ -50,14 +54,14 @@ def get_recommendations(
 def get_similar_movies(
     request: Request,
     movie_index: int,
-    top_k: int = Query(5, ge=1, le=50, description="Número de recomendaciones")
+    top_k: int = Query(5, ge=1, le=50, description="Número de recomendaciones"),
+    strategy: str = Query("optimized", description="Estrategia de embedding")
 ):
     """
     Obtiene películas similares a una película específica del catálogo
-    
-    **Rate Limit:** 30 requests/minuto por IP
     """
-    recommender = get_recommender()
+    # Get specific recommender
+    recommender = get_recommender(strategy)
     
     try:
         if movie_index < 0 or movie_index >= len(recommender.df):
@@ -88,18 +92,18 @@ def get_similar_movies(
 @limiter.limit("30/minute")
 def search_movies(
     request: Request,
-    q: str = Query(..., min_length=10, description="Descripción de la película"),
-    limit: int = Query(5, ge=1, le=50, description="Número de resultados")
+    q: str = Query(..., min_length=2, description="Descripción de la película"),
+    limit: int = Query(5, ge=1, le=50, description="Número de resultados"),
+    quality_weight: float = Query(0.0, ge=0.0, le=1.0, description="Peso de calidad (0=Semántico, 1=Popular)"),
+    strategy: str = Query("optimized", description="Estrategia de embedding")
 ):
     """
     Búsqueda de películas por query string (alternativa GET a POST)
-    
-    **Rate Limit:** 30 requests/minuto por IP
     """
-    recommender = get_recommender()
+    recommender = get_recommender(strategy)
     
     try:
-        results = recommender.recommend(q, limit)
+        results = recommender.recommend(q, limit, quality_weight=quality_weight)
         
         return RecommendationResponse(
             query=q,

@@ -1,0 +1,74 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
+
+:root {
+  --bg-primary: #141414;
+  --bg-secondary: #0f172a;
+  --bg-glass: rgba(20, 20, 20, 0.8);
+
+  /* User requested colors */
+  --brand-cyan: #1fddfd;
+  --brand-magenta: #d444f3;
+  --brand-gradient: linear-gradient(90deg, #1fddfd 0%, #d444f3 100%);
+
+  --text-primary: #ffffff;
+  --text-secondary: #b3b3b3;
+  --font-main: 'Outfit', sans-serif;
+  --radius-md: 4px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-main);
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  overflow-x: hidden;
+  min-height: 100vh;
+}
+
+a {
+  text-decoration: none;
+  color: inherit;
+  transition: all 0.2s ease;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  outline: none;
+  background: none;
+}
+
+/* Utilities */
+.container {
+  max-width: 1400px;
+  /* Wider for Netflix style */
+  margin: 0 auto;
+  padding: 0 4%;
+}
+
+.text-gradient {
+  background: var(--brand-gradient);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.fade-in {
+  animation: fadeIn 0.8s ease-out forwards;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}

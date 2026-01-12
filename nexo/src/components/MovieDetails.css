@@ -1,0 +1,267 @@
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 200;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    /* Center vertically */
+    padding: 2rem;
+    overflow-y: auto;
+}
+
+.modal-content {
+    background-color: #181818;
+    width: 100%;
+    max-width: 1100px;
+    /* Wider modal */
+    border-radius: 12px;
+    overflow: hidden;
+    position: relative;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    margin: auto;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+}
+
+/* ... keep close-btn and hero styles ... */
+
+.modal-cols {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 3rem;
+    /* More space between cols */
+}
+
+/* Similar Films Section */
+.similar-section {
+    margin-top: 3rem;
+    padding-top: 2rem;
+    border-top: 1px solid #333;
+}
+
+.similar-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin-bottom: 1.5rem;
+    color: #fff;
+}
+
+.similar-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    /* Smaller cards for similar */
+    gap: 1rem;
+}
+
+
+/* Navigation Controls Container */
+.modal-controls {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    left: 1rem;
+    z-index: 10;
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+    /* Let clicks pass through if not on buttons */
+}
+
+/* Nav Buttons */
+.nav-btn {
+    pointer-events: auto;
+    background: rgba(0, 0, 0, 0.5);
+    border-radius: 50%;
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    cursor: pointer;
+    transition: background 0.2s;
+    border: none;
+    outline: none;
+}
+
+.nav-btn:hover {
+    background: #fff;
+    color: #000;
+}
+
+/* Positioning handled by flex container, but close-btn needs to be on right if back btn missing */
+/* Actually, flex space-between handles it if we have both. */
+/* If we only have close-btn, it should be on right. We can use ml-auto inline or flex prop. */
+/* Let's just use absolute positioning inside container or just let flex handle it? */
+/* Wait, close-btn was absolute before. Now we put it in container. */
+/* Container is full width. */
+
+/* .back-btn { } */
+
+.close-btn {
+    /* Right side */
+    margin-left: auto;
+    /* Pushes to right relative to flex container */
+    /* Previous absolute styles removed */
+}
+
+/* HERO IMAGE AREA */
+.modal-hero {
+    position: relative;
+    width: 100%;
+    height: 480px;
+    /* Tall hero */
+    background: #000;
+    transition: height 0.3s ease;
+}
+
+.modal-hero.video-mode {
+    height: 60vh;
+    /* Taller for video, responsive to viewport */
+    min-height: 500px;
+}
+
+.modal-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+    /* Focus on faces usually at top */
+}
+
+.modal-placeholder {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #222;
+    color: #555;
+}
+
+.modal-gradient {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: linear-gradient(to top, #181818 0%, transparent 50%);
+}
+
+.modal-header-content {
+    position: absolute;
+    bottom: 2rem;
+    left: 3rem;
+    right: 3rem;
+    z-index: 5;
+}
+
+.modal-title {
+    font-size: 3rem;
+    font-weight: 800;
+    margin-bottom: 1rem;
+    text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+    line-height: 1.1;
+}
+
+.modal-meta-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    font-size: 1rem;
+}
+
+.match-badge {
+    color: #46d369;
+    font-weight: 700;
+}
+
+.meta-item {
+    color: #ccc;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.hd-badge {
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    border-radius: 3px;
+    padding: 0 5px;
+    font-size: 0.75rem;
+    color: #ccc;
+}
+
+/* BODY CONTENT */
+.modal-body {
+    padding: 1rem 3rem 3rem;
+}
+
+.modal-cols {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 2rem;
+}
+
+.plot-text {
+    font-size: 1.1rem;
+    line-height: 1.6;
+    color: #e5e5e5;
+}
+
+.tag-group {
+    margin-bottom: 1.5rem;
+}
+
+.tag-label {
+    display: block;
+    color: #777;
+    margin-bottom: 0.5rem;
+    font-size: 0.9rem;
+}
+
+.tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.genre-pill {
+    background: rgba(255, 255, 255, 0.1);
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    color: #ddd;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+@media (max-width: 768px) {
+    .modal-hero {
+        height: 350px;
+    }
+
+    .modal-title {
+        font-size: 2rem;
+    }
+
+    .modal-cols {
+        grid-template-columns: 1fr;
+    }
+
+    .modal-header-content {
+        left: 1.5rem;
+        right: 1.5rem;
+        bottom: 1.5rem;
+    }
+
+    .modal-body {
+        padding: 1.5rem;
+    }
+}
