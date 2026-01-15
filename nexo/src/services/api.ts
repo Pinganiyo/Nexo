@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { supabase } from '../lib/supabase';
 
 const API_BASE = "http://localhost:8000/api/v1";
 
@@ -17,6 +18,7 @@ export interface Movie {
   score: number;
   plot_outline: string;
   cover_url?: string;
+  full_cover_url?: string;
   poster_url?: string;
   imdb_id?: number;
   kind?: string;
@@ -28,32 +30,141 @@ export interface SearchResponse {
   total_found: number;
 }
 
-// Optimized Search using 'optimized' strategy
-export const searchMovies = async (query: string, limit: number = 20) => {
-  const response = await api.get<SearchResponse>('/recommendations/search', {
-    params: { q: query, strategy: "optimized", limit: limit }
-  });
-  return response.data;
+// Helper to map Supabase snake_case results to our Camel/Interface shape
+const mapSupabaseToMovie = (item: any): Movie => ({
+  id: item.id,
+  title: item.title,
+  year: item.year,
+  genres: item.genres || "Unknown",
+  score: item.similarity || item.score || 0, // Use similarity if available (search), else quality score
+  plot_outline: item.plot_outline || "",
+  cover_url: item.cover_url,
+  full_cover_url: item.full_cover_url,
+  poster_url: item.cover_url,
+  imdb_id: item.imdb_id,
+  kind: item.kind
+});
+
+// SEMANTIC SEARCH: Keep using the Python API (Needs text-to-vector)
+export const searchMovies = async (query: string, limit: number = 20, external: boolean) => {
+  try {
+    const response = await api.get<SearchResponse>('/recommendations/search', {
+      params: {
+        q: query,
+        strategy: "optimized",
+        limit: limit,
+        quality_weight: 0.35,
+        external: external
+      }
+    });
+    return response.data;
+  } catch (error) {
+    console.warn("API Search failed, Python API might be down.", error);
+    return { query, results: [], total_found: 0 };
+  }
 };
 
-// Get Similar Movies by ID
+// GENRE SEARCH: Use Supabase Direct (No Python API needed)
+export const getMoviesByGenre = async (genre: string, limit: number = 20) => {
+  try {
+    const { data, error } = await supabase
+      .from('movies')
+      .select('*')
+      .ilike('genres', `%${genre}%`) // Case insensitive fuzzy match
+      .not('cover_url', 'is', null) // Ensure images
+      .order('rating', { ascending: false }) // Sort by quality (rating)
+      .limit(limit);
+
+    if (error) throw error;
+
+    const results = (data || []).map(mapSupabaseToMovie);
+    return {
+      query: genre,
+      results: results,
+      total_found: results.length
+    };
+  } catch (err) {
+    console.error("Supabase Genre Search Error:", err);
+    return { query: genre, results: [], total_found: 0 };
+  }
+};
+
+
+// RECOMMENDATIONS: Use Supabase Direct (No Python API needed)
 export const getSimilarMovies = async (movieIndex: number) => {
-  // Determine how many similar films to fetch. User requested 5.
-  const response = await api.get<SearchResponse>(`/recommendations/by-movie/${movieIndex}`, {
-    params: { top_k: 5 }
-  });
-  return response.data.results;
+  try {
+    // 1. Get embedding for the target movie
+    const { data: movieData, error: movieError } = await supabase
+      .from('movies')
+      .select('embedding')
+      .eq('id', movieIndex)
+      .single();
+
+    if (movieError || !movieData) throw movieError || new Error("Movie not found");
+
+    // 2. Call RPC 'match_movies'
+    // Note: match_movies(query_embedding vector, match_threshold float, match_count int)
+    const { data: similarMovies, error: rpcError } = await supabase.rpc('match_movies', {
+      query_embedding: movieData.embedding,
+      match_threshold: 0.1,
+      match_count: 6 // Fetch one extra to skip self
+    });
+
+    if (rpcError) throw rpcError;
+
+    // Filter out the movie itself and map
+    return (similarMovies || [])
+      .filter((m: any) => m.id !== movieIndex)
+      .slice(0, 5)
+      .map(mapSupabaseToMovie);
+
+  } catch (err) {
+    console.error("Supabase Recommendation Error:", err);
+    return [];
+  }
 }
 
-// "Blockbusters" - Simulated by searching for high profile terms or using specific logic
-// Since the prompt asks to "just set the blockbuster movies" in "Home" (mohe),
-// We will fetch a mix of action/adventure/popular movies.
+export const getSimilarByImdbId = async (imdbId: string | number) => {
+  try {
+    const cleanId = String(imdbId).replace('tt', '');
+
+    // Call Python Backend which handles both DB lookup AND scraping
+    const response = await api.get<SearchResponse>(`/recommendations/by-imdb/tt${cleanId}`, {
+      params: {
+        top_k: 5
+      }
+    });
+
+    return response.data;
+  } catch (err) {
+    console.error("Error in getSimilarByImdbId:", err);
+    return { query: String(imdbId), results: [], total_found: 0 };
+  }
+}
+
+// BLOCKBUSTERS: Fetch directly from Supabase (Removes API requirement for Home page)
 export const getBlockbusters = async (limit: number = 20) => {
-  // We can define a list of blockbuster-y queries to get a nice grid
-  // For now, let's just make one broad query that yields popular results.
-  // "Action Adventure Sci-Fi Blockbuster"
-  const response = await api.get<SearchResponse>('/recommendations/search', {
-    params: { q: "Action Adventure Sci-Fi Epic", strategy: "optimized", limit: limit }
-  });
-  return response.data;
+  try {
+    // Ideally use a 'popularity' sort. For now, we fetch a reliable batch with covers.
+    const { data, error } = await supabase
+      .from('movies')
+      .select('*')
+      .not('cover_url', 'is', null) // Ensure we have images
+      .order('score', { ascending: false }) // Sort by quality/popularity
+      .limit(limit);
+
+    if (error) throw error;
+
+    const results = (data || []).map(mapSupabaseToMovie);
+
+    return {
+      query: "Trending",
+      results: results,
+      total_found: results.length
+    };
+  } catch (err) {
+    console.error("Supabase Blockbuster Error:", err);
+    // Fail gracefully
+    return { query: "Error", results: [], total_found: 0 };
+  }
 };

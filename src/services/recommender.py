@@ -1,238 +1,205 @@
-import faiss
-import numpy as np
-import pandas as pd
-from sentence_transformers import SentenceTransformer
-from typing import List
-from src.services.search_logger import log_search
-
-from src.config.settings import (
-    MOVIES_PARQUET,
-    EMBEDDINGS_FILE,
-    FAISS_INDEX_FILE,
-    EMBEDDING_MODEL
-)
+import os
+from typing import List, Optional
+from supabase import create_client, Client
 from src.models.recommendation import MovieResult
+from src.services.search_logger import log_search
+from sentence_transformers import SentenceTransformer
+from src.config.settings import EMBEDDING_MODEL
 
+# Singleton handling
+class GlobalResources:
+    _instance = None
+    def __init__(self):
+        self._model = None
+        self._supabase = None
+        
+    @classmethod
+    def get_instance(cls):
+        if cls._instance is None:
+            cls._instance = GlobalResources()
+        return cls._instance
+    
+    def get_model(self):
+        if self._model is None:
+            print(f"🤖 Loading Model: {EMBEDDING_MODEL}")
+            self._model = SentenceTransformer(EMBEDDING_MODEL)
+        return self._model
 
-from src.services.resources import resources
+    def get_supabase(self) -> Client:
+        if self._supabase is None:
+            url = os.getenv("SUPABASE_URL")
+            key = os.getenv("SUPABASE_KEY")
+            if not url or not key:
+                raise ValueError("Supabase credentials missing in .env")
+            self._supabase = create_client(url, key)
+        return self._supabase
+
+resources = GlobalResources.get_instance()
 
 class MovieRecommender:
-    """Motor de recomendaciones vectoriales"""
+    """Motor de recomendaciones usando Supabase pgvector"""
     
     def __init__(self, strategy: str = "optimized"):
         """
-        Args:
-            strategy: 'optimized' (default), 'full', or any other valid strategy name.
+        Strategy arg is kept for compatibility but Supabase handles storage.
         """
-        print(f"🚀 Inicializando MovieRecommender (Strategy: {strategy})...")
-        
-        # Cargar datos compartidos (Singleton)
-        self.df = resources.get_movies_df()
+        print(f"🚀 Initializing SupabaseRecommender...")
+        self.supabase = resources.get_supabase()
         self.model = resources.get_model()
         
-        # Load embeddings based on strategy
-        # Fallback to 'full' if 'optimized' file doesn't exist yet for existing users
-        from src.config.settings import get_embedding_file
+        # We no longer load DF or Embeddings into memory!
+        # This makes the API startup instant and stateless.
         
-        emb_file = get_embedding_file(strategy)
-        if not emb_file.exists():
-            print(f"⚠️ Strategy '{strategy}' not found at {emb_file}, falling back to 'full'")
-            strategy = "full"
-            emb_file = get_embedding_file(strategy)
-            
-        # Use mmap_mode='r' for faster loading of large arrays (read-only)
-        # However, for FAISS IndexFlatIP.add(), we usually need a contiguous array in RAM.
-        # We load normally for now, but avoiding the model/df reload is the big win.
-        self.embeddings = np.load(emb_file)
-        
-        # Load or rebuild index
-        # Ideally we should load a matching index, but for simplicity we rely on FlatIP which is fast to rebuild usually
-        # or load the specific one if we saved it per strategy
-        # self.index = faiss.read_index(str(FAISS_INDEX_FILE)) # Deprecated single-file loading
-        
-        # Rebuild the index in memory for current strategy
-        # Since this is "optimized" or specific strategy, we must ensure the index matches self.embeddings
-        print(f"🔄 Indexing {len(self.embeddings)} vectors for strategy '{strategy}'...")
-        dimension = self.embeddings.shape[1]
-        self.index = faiss.IndexFlatIP(dimension)
-        self.index.add(self.embeddings.astype('float32'))
-        
-        # Pre-compute quality metrics (Lazy computation if not present)
-        if "quality_score" not in self.df.columns:
-             self._compute_quality_metrics()
-
-    def _compute_quality_metrics(self):
-        """Helper to compute quality scores on the shared dataframe"""
-        # This modifies the shared dataframe! which is fine/good for other strategies to reuse.
-        print("📊 Calculando métricas de popularidad (Global)...")
-        # Clean and normalize ratings (0-1)
-        self.df["rating_val"] = pd.to_numeric(self.df["rating"], errors='coerce').fillna(0)
-        self.df["rating_norm"] = self.df["rating_val"] / 10.0
-        
-        # Clean and normalize votes (log scale 0-1)
-        votes_clean = self.df["votes"].astype(str).str.replace(',', '', regex=False)
-        votes_numeric = pd.to_numeric(votes_clean, errors='coerce').fillna(0)
-        
-        self.df["votes_log"] = np.log1p(votes_numeric)
-        max_log_votes = self.df["votes_log"].max()
-        if max_log_votes > 0:
-            self.df["votes_norm"] = self.df["votes_log"] / max_log_votes
-        else:
-            self.df["votes_norm"] = 0
-            
-        # Combine rating and votes for a single quality score
-        self.df["quality_score"] = (0.7 * self.df["rating_norm"]) + (0.3 * self.df["votes_norm"])
-        
-        print(f"✅ Sistema listo con {len(self.df)} películas indexadas")
-    
     def recommend(self, query: str, top_k: int = 5, quality_weight: float = 0.0) -> List[MovieResult]:
         """
-        Retorna las top_k películas más similares al query, 
-        ajustadas por quality_weight.
-        
-        Args:
-            query: Descripción de la película deseada
-            top_k: Número de recomendaciones
-            quality_weight: Peso de la popularidad/calidad (0.0 a 1.0).
-                            0.0 = Solo similitud semántica (default)
-                            0.5 = Balanceado
-                            1.0 = Solo popularidad (dentro de los candidatos)
-            
-        Returns:
-            Lista de MovieResult ordenados por score descendente
+        Generates embedding for query and searches in Supabase.
         """
-        # 1. Vectorizar query
+        # 1. Vectorize query
         query_embedding = self.model.encode(
             [query], 
             normalize_embeddings=True
-        ).astype("float32")
+        )[0].tolist()
         
-        # 2. Búsqueda en índice FAISS
-        # Recuperamos más candidatos (top_k * 10) para tener espacio de reranking
-        candidate_k = min(top_k * 20, len(self.df))
-        scores, indices = self.index.search(query_embedding, candidate_k)
+        # 2. Call RPC 'match_movies'
+        # Note: RPC function signature: match_movies(query_embedding, match_threshold, match_count)
+        # We request more candidates to do post-filtering if needed, but for now we trust the DB to sort by similarity.
+        # If quality_weight > 0, we might want to fetch more and rerank in python, 
+        # OR update the SQL function to include quality in the sort order. 
+        # For this iteration, we'll keep simple similarity search.
         
-        # 3. Re-ranking con Hybrid Score
-        candidates = []
-        for idx, sim_score in zip(indices[0], scores[0]):
-            if idx == -1: continue
+        try:
+            # If applying quality weight, fetch more candidates to re-rank
+            fetch_k = top_k * 5 if quality_weight > 0 else top_k
             
-            movie = self.df.iloc[idx]
+            response = self.supabase.rpc(
+                'match_movies',
+                {
+                    'query_embedding': query_embedding,
+                    'match_threshold': 0.1, # Loose threshold
+                    'match_count': fetch_k
+                }
+            ).execute()
             
-            # Hybrid Score Formula
-            # Final = (Similarity * (1 - w)) + (Quality * w)
-            quality_score = movie["quality_score"]
+            matches = response.data
+            if not matches:
+                return []
+                
+            # Hydrate with full details to ensure we get full_cover_url AND rating
+            ids = [m['id'] for m in matches]
+            details_resp = self.supabase.table('movies').select('*').in_('id', ids).execute()
+            details_map = {d['id']: d for d in details_resp.data}
             
-            # Normalizamos sim_score que viene de coseno (usualmente 0-1 pero puede variar)
-            # Asumimos que normalize_embeddings=True en FAISS index
+            results = []
+            for m in matches:
+                mid = m['id']
+                detail = details_map.get(mid)
+                if detail:
+                    # Similarity from Vector Search (Cosine Similarity)
+                    similarity = m.get('similarity', 0.0)
+                    
+                    # Quality Score (Normalized Rating 0-1)
+                    rating = detail.get('rating') or 0.0
+                    normalized_rating = float(rating) / 10.0
+                    
+                    # Hybrid Score Calculation
+                    # If quality_weight is 0.35: 65% Similarity + 35% Rating
+                    final_score = (similarity * (1 - quality_weight)) + (normalized_rating * quality_weight)
+                    
+                    # Store scores for debugging/display
+                    detail['similarity'] = final_score # Overwrite for sorting consistency downstream
+                    detail['original_similarity'] = similarity
+                    
+                    results.append(self._map_item_to_result(detail))
             
-            final_score = (sim_score * (1 - quality_weight)) + (quality_score * quality_weight)
-            
-            candidates.append({
-                "movie": movie,
-                "original_idx": idx,
-                "sim_score": sim_score,
-                "final_score": final_score
-            })
-            
-        # Ordenar por score final
-        candidates.sort(key=lambda x: x["final_score"], reverse=True)
-        
-        # 4. Construir resultados finales
-        results = []
-        for item in candidates[:top_k]:
-            movie = item["movie"]
-            # We need the original index. 'movie' is a Series from the dataframe.
-            # However, if we grabbed it via iloc[idx], the name of the series IS the index if the index is unique.
-            # But wait, earlier we did: movie = self.df.iloc[idx].
-            # "idx" IS the integer position, which corresponds to the dataframe index if it's default range index.
-            # Let's verify: In this system, we use integer position as ID for the API.
-            results.append(MovieResult(
-                id=item["original_idx"], # We need to pass the index we found
-                title=movie["title"],
-                genres=movie.get("genres", "Unknown"),
-                plot_outline=movie["plot outline"],
-                year=movie.get("year"),
-                cover_url=movie.get("full-size cover url") or movie.get("cover url"),
-                poster_url=movie.get("cover url"),
-                imdb_id=int(movie["imdbID"]) if pd.notna(movie.get("imdbID")) else None,
-                kind=movie.get("kind"),
-                score=float(item["final_score"])
-            ))
+            # Re-sort by the NEW hybrid score
+            if quality_weight > 0:
+                results.sort(key=lambda x: x.score, reverse=True)
+                results = results[:top_k]
+                 
+            if results:
+                log_search(query, len(results), results[0].score)
+                
+            return results
 
-        if results:
-            log_search(query, len(results), results[0].score)
-        
-        return results
+        except Exception as e:
+            print(f"Supabase Error: {e}")
+            return []
     
     def recommend_by_movie_id(self, movie_index: int, top_k: int = 5) -> List[MovieResult]:
-        """Recomienda películas similares a una película del dataset"""
-        if movie_index < 0 or movie_index >= len(self.df):
-            raise ValueError(f"Índice fuera de rango: {movie_index}")
-        
-        # Usar el embedding de la película directamente
-        query_embedding = self.embeddings[movie_index:movie_index+1].astype("float32")
-        
-        # Buscar (excluir la misma película del resultado)
-        scores, indices = self.index.search(query_embedding, top_k + 1)
-        
-        # Filtrar la película original
-        results = []
-        for idx, score in zip(indices[0], scores[0]):
-            if idx != movie_index:
-                movie = self.df.iloc[idx]
-                results.append(MovieResult(
-                    id=int(idx),
-                    title=movie["title"],
-                    genres=movie.get("genres", "Unknown"),
-                    plot_outline=movie["plot outline"],
-                    year=movie.get("year"),
-                    cover_url=movie.get("full-size cover url") or movie.get("cover url"),
-                    poster_url=movie.get("cover url"),
-                    imdb_id=int(movie["imdbID"]) if pd.notna(movie.get("imdbID")) else None,
-                    kind=movie.get("kind"),
-                    score=float(score)
-                ))
+        """
+        Recommends based on an existing movie ID.
+        First gets the vector of that movie from DB, then searches.
+        """
+        try:
+            # 1. Get embedding for the movie
+            # Note: 'movie_index' here acts as the ID PK in our table
+            resp = self.supabase.table('movies').select('embedding, title, year').eq('id', movie_index).execute()
+            
+            if not resp.data:
+                raise ValueError(f"Movie ID {movie_index} not found")
                 
-                if len(results) >= top_k:
-                    break
-        
-        return results
+            movie_data = resp.data[0]
+            embedding_str = movie_data.get('embedding')
+            
+            # Use that embedding to search
+            # We must exclude the movie itself, so we ask for top_k + 1
+            rpc_resp = self.supabase.rpc(
+                'match_movies',
+                {
+                    'query_embedding': embedding_str, # Supabase library handles string/list conversion
+                    'match_threshold': 0.1,
+                    'match_count': top_k + 1
+                }
+            ).execute()
+            
+            matches = rpc_resp.data
+            if not matches:
+                return []
 
-    def recommend_filtered(
-        self, 
-        query: str, 
-        top_k: int = 5,
-        genres: List[str] = None,
-        min_year: int = None,
-        max_year: int = None,
-        min_score: float = 0.0
-    ):
-        """Recomendación con filtros de metadata"""
-        # Búsqueda vectorial amplia
-        results = self.recommend(query, top_k * 5)
-        
-        # Aplicar filtros
-        filtered = []
-        for movie in results:
-            # Filtro por género
-            if genres:
-                movie_genres = movie.genres.lower()
-                if not any(g.lower() in movie_genres for g in genres):
+            # Hydrate details
+            ids = [m['id'] for m in matches if m['id'] != movie_index]
+            details_resp = self.supabase.table('movies').select('*').in_('id', ids).execute()
+            details_map = {d['id']: d for d in details_resp.data}
+            
+            results = []
+            for m in matches:
+                if m['id'] == movie_index:
                     continue
+                
+                detail = details_map.get(m['id'])
+                if detail:
+                    detail['similarity'] = m.get('similarity', 0.0)
+                    results.append(self._map_item_to_result(detail))
+                    
+            return results[:top_k]
             
-            # Filtro por año
-            if min_year and (movie.year is None or movie.year < min_year):
-                continue
-            if max_year and (movie.year is None or movie.year > max_year):
-                continue
-            
-            # Filtro por score mínimo
-            if movie.score < min_score:
-                continue
-            
-            filtered.append(movie)
-            if len(filtered) >= top_k:
-                break
-        
-        return filtered
+        except Exception as e:
+            print(f"Supabase Error: {e}")
+            # Fallback or re-raise
+            raise e
+
+    def _map_item_to_result(self, item: dict) -> MovieResult:
+        return MovieResult(
+            id=item['id'],
+            title=item['title'],
+            genres=item.get('genres') or "Unknown",
+            plot_outline=item.get('plot_outline') or "",
+            year=item.get('year'),
+            cover_url=item.get('cover_url'),
+            full_cover_url=item.get('full_cover_url'),
+            poster_url=item.get('cover_url'),
+            imdb_id=item.get('imdb_id'),
+            kind=item.get('kind'),
+            score=float(item.get('similarity', 0.0))
+        )
+
+    # Added property to mimic old API for routes that might access df directly (legacy)
+    # Ideally should refactor routes to not access df
+    @property
+    def df(self):
+         raise NotImplementedError("Legacy 'df' access is disabled. Use Supabase queries.")
+    
+    @property
+    def embeddings(self):
+         raise NotImplementedError("Legacy 'embeddings' access is disabled. Use Supabase queries.")
+

@@ -16,6 +16,10 @@
   --radius-md: 4px;
 }
 
+.discovery-active {
+  --brand-gradient: linear-gradient(90deg, #d444f3 0%, #1fddfd 100%);
+}
+
 * {
   box-sizing: border-box;
   margin: 0;

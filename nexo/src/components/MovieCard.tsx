@@ -11,20 +11,30 @@ interface MovieCardProps {
 }
 
 export const MovieCard = ({ movie, index, onClick }: MovieCardProps) => {
-    const [imgSrc, setImgSrc] = useState<string | undefined>(movie.cover_url);
+    const [imgSrc, setImgSrc] = useState<string | undefined>(
+        movie.full_cover_url || movie.cover_url
+    );
     const [imgError, setImgError] = useState(false);
 
     // Watch for updates in movie prop
     useEffect(() => {
-        setImgSrc(movie.cover_url);
+        setImgSrc(movie.full_cover_url || movie.cover_url);
         setImgError(false);
     }, [movie]);
 
     const handleError = () => {
-        // If we are currently showing cover_url and there is a different poster_url, try that
-        if (imgSrc === movie.cover_url && movie.poster_url && movie.poster_url !== movie.cover_url) {
+        // 1. If we are trying HQ and fail, fallback to Standard/LQ
+        if (imgSrc === movie.full_cover_url && movie.cover_url) {
+            console.warn("HQ failed, falling back to LQ:", movie.title);
+            setImgSrc(movie.cover_url);
+            return;
+        }
+
+        // 2. If we are on Standard/LQ and fail, try Poster
+        if ((imgSrc === movie.cover_url || imgSrc === movie.full_cover_url) && movie.poster_url && movie.poster_url !== movie.cover_url) {
             setImgSrc(movie.poster_url);
         } else {
+            // 3. Give up
             setImgError(true);
         }
     };

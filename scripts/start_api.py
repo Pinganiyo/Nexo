@@ -15,7 +15,7 @@ if __name__ == "__main__":
     # Configuración de producción
     host = os.getenv("API_HOST", "0.0.0.0")
     port = int(os.getenv("API_PORT", "8000"))
-    workers = int(os.getenv("API_WORKERS", "4"))
+    workers = int(os.getenv("API_WORKERS", "1"))
     log_level = os.getenv("LOG_LEVEL", "info").lower()
     reload = os.getenv("RELOAD", "False").lower() == "true"
     

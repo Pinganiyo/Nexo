@@ -8,6 +8,8 @@
     /* Important for scaling */
     transform-origin: center center;
     transition: z-index 0s step-end;
+    will-change: transform;
+    content-visibility: auto;
 }
 
 /* On hover, bring to front */

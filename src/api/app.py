@@ -31,8 +31,9 @@ async def lifespan(app: FastAPI):
     
     try:
         # Pre-cargar el modelo (singleton)
+        logger.info("⏳ Pre-cargando modelo AI (esto puede tardar unos segundos)...")
         recommender = get_recommender()
-        logger.info(f"✅ Sistema listo con {len(recommender.df)} películas indexadas")
+        logger.info(f"✅ Sistema listo (Supabase + Vector Model)")
     except Exception as e:
         logger.error(f"❌ Error cargando sistema: {e}")
         raise
@@ -75,11 +76,13 @@ app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
 app.add_exception_handler(Exception, general_exception_handler)
 
 # Registrar routers
+# Registrar routers
 app.include_router(health.router, prefix="/api/v1", tags=["health"])
 app.include_router(recommendations.router, prefix="/api/v1", tags=["recommendations"])
-app.include_router(clusters.router, prefix="/api/v1", tags=["clusters"])
-from src.api.routes import strategies
-app.include_router(strategies.router, prefix="/api/v1", tags=["strategies"])
+# app.include_router(clusters.router, prefix="/api/v1", tags=["clusters"]) # Clustering depends on local files
+# app.include_router(strategies.router, prefix="/api/v1", tags=["strategies"]) # Strategies depends on local files
+from src.api.routes import logging as logging_route
+app.include_router(logging_route.router, prefix="/api/v1", tags=["logs"])
 
 
 @app.get("/", tags=["root"])

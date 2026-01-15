@@ -19,6 +19,7 @@ class MovieResult(BaseModel):
     year: float | None
     cover_url: str | None = None
     poster_url: str | None = None
+    full_cover_url: str | None = None
     imdb_id: int | None = None
     kind: str | None = None
     score: float = Field(..., description="Similarity score (0-1)")

@@ -119,7 +119,9 @@ with tab1:
         )
     
     with c2:
-        quality_weight = st.slider("⚖️ Calidad vs Similitud", 0.0, 1.0, 0.3, help="0=Solo Plot, 1=Solo Rating")
+        # quality_weight = st.slider("⚖️ Calidad vs Similitud", 0.0, 1.0, 0.3, help="0=Solo Plot, 1=Solo Rating")
+        st.info("⚖️ Calidad: 0.35 (Fijo)")
+        quality_weight = 0.35
         
     with c3:    
         limit = st.slider("Resultados", 1, 20, 5)

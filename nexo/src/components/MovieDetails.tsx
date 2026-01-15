@@ -1,9 +1,13 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Calendar, ImageOff, ArrowLeft, Play } from 'lucide-react';
 import { Movie, getSimilarMovies } from "../services/api";
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { MovieCard } from './MovieCard';
+import { useAuth } from '../context/AuthContext';
+import { supabase } from '../lib/supabase';
 import './MovieDetails.css';
+
+import { getTranslation } from '../utils/i18n';
 
 interface MovieDetailsProps {
     movie: Movie | null;
@@ -20,6 +24,12 @@ export const MovieDetails = ({ movie, onClose }: MovieDetailsProps) => {
     const [similar, setSimilar] = useState<Movie[]>([]);
     const [isPlaying, setIsPlaying] = useState(false);
 
+    // Auth & History
+    const { user, profile } = useAuth();
+    const t = getTranslation(profile?.nationality);
+    const watchTimerRef = useRef<number | null>(null);
+    const hasLoggedRef = useRef(false);
+
     // Reset state when the prop movie changes (new modal opening)
     useEffect(() => {
         if (movie) {
@@ -34,29 +44,96 @@ export const MovieDetails = ({ movie, onClose }: MovieDetailsProps) => {
 
     // React to changes in currentMovie (internal navigation)
     useEffect(() => {
+        let active = true;
+
         if (currentMovie) {
-            setImgSrc(currentMovie.cover_url);
+            // Prioritize HQ
+            setImgSrc(currentMovie.full_cover_url || currentMovie.cover_url);
             setImgError(false);
             setSimilar([]); // Clear previous
+            hasLoggedRef.current = false; // Reset log flag for new movie
 
-            const fetchSimilar = async () => {
+            const fetchDetails = async () => {
                 try {
-                    if (currentMovie.id !== undefined) {
+                    // Check if it's an external movie (id = -1) or normal one
+                    if (currentMovie.id === -1 && currentMovie.imdb_id) {
+                        // External: Fetch details + similar
+                        // Import dynamically to avoid circle if needed, or just assume imported
+                        const { getSimilarByImdbId } = await import('../services/api');
+                        const data = await getSimilarByImdbId(currentMovie.imdb_id);
+
+                        if (data.results.length > 0) {
+                            const enrichedTarget = data.results[0];
+                            // Update current movie with enriched details (Plot, Genres, etc)
+                            // Only update if we actually got better info
+                            if (enrichedTarget.plot_outline && enrichedTarget.plot_outline.length > currentMovie.plot_outline.length) {
+                                setCurrentMovie(prev => prev ? { ...prev, ...enrichedTarget, id: -1 } : enrichedTarget);
+                            }
+
+                            // Set similar (slice 1 to skip target)
+                            setSimilar(data.results.slice(1));
+                        }
+                    } else if (currentMovie.id !== undefined) {
+                        // Internal: Just similar
                         const data = await getSimilarMovies(currentMovie.id);
-                        setSimilar(data);
+                        if (active) setSimilar(data);
                     }
                 } catch (e) {
-                    console.error("Failed to fetch similar", e);
+                    console.error("Failed to fetch details/similar", e);
                 }
             }
-            fetchSimilar();
+            fetchDetails();
             setIsPlaying(false); // Reset player on internal nav
         }
+
+        return () => {
+            active = false;
+        };
     }, [currentMovie]);
 
     const handlePlay = () => {
         setIsPlaying(true);
+        startWatchTimer();
     };
+
+    const startWatchTimer = () => {
+        if (watchTimerRef.current) clearTimeout(watchTimerRef.current);
+        hasLoggedRef.current = false;
+
+        // Set timer for 5 seconds
+        watchTimerRef.current = window.setTimeout(() => {
+            logWatchHistory();
+        }, 5000);
+    };
+
+    const logWatchHistory = async () => {
+        if (!user || !currentMovie || hasLoggedRef.current) return;
+
+        try {
+            console.log("Logging history for:", currentMovie.title);
+            const { error } = await supabase.from('watch_history').insert({
+                user_id: user.id,
+                movie_id: currentMovie.imdb_id, // Store IMDb ID for recommendations
+                viewed_at: new Date().toISOString(),
+                completed: false
+            });
+
+            if (error) console.error("Error logging history:", error);
+            else hasLoggedRef.current = true;
+        } catch (err) {
+            console.error("Exception logging history:", err);
+        }
+    };
+
+    // Cleanup timer on unmount or stop playing
+    useEffect(() => {
+        if (!isPlaying && watchTimerRef.current) {
+            clearTimeout(watchTimerRef.current);
+        }
+        return () => {
+            if (watchTimerRef.current) clearTimeout(watchTimerRef.current);
+        };
+    }, [isPlaying]);
 
     const handleRelatedClick = (newMovie: Movie) => {
         if (currentMovie) {
@@ -79,9 +156,17 @@ export const MovieDetails = ({ movie, onClose }: MovieDetailsProps) => {
     if (!movie || !currentMovie) return null;
 
     const handleError = () => {
+        // Fallback from HQ to LQ
+        if (imgSrc === currentMovie.full_cover_url && currentMovie.cover_url) {
+            setImgSrc(currentMovie.cover_url);
+            return;
+        }
+
         if (imgSrc === currentMovie.cover_url && currentMovie.poster_url && currentMovie.poster_url !== currentMovie.cover_url) {
             setImgSrc(currentMovie.poster_url);
         } else {
+            console.log("Image failed:", currentMovie.title);
+            // Log to backend if needed (as per previous task)
             setImgError(true);
         }
     };
@@ -106,22 +191,20 @@ export const MovieDetails = ({ movie, onClose }: MovieDetailsProps) => {
                         onClick={(e) => e.stopPropagation()}
                     >
                         {/* Navigation Controls */}
-                        <div className="modal-controls">
-                            {history.length > 0 && (
-                                <button className="nav-btn back-btn" onClick={handleBack}>
-                                    <ArrowLeft size={24} />
-                                </button>
-                            )}
-                            <button className="nav-btn close-btn" onClick={onClose}>
-                                <X size={24} />
+                        {history.length > 0 && (
+                            <button className="nav-btn back-btn" onClick={handleBack}>
+                                <ArrowLeft size={24} />
                             </button>
-                        </div>
+                        )}
+                        <button className="nav-btn close-btn" onClick={onClose}>
+                            <X size={24} />
+                        </button>
 
                         <div className={`modal-hero ${isPlaying ? 'video-mode' : ''}`}>
                             {isPlaying ? (
                                 <div className="video-container" style={{ width: '100%', height: '100%', background: '#000' }}>
                                     <iframe
-                                        src={`https://vidsrc.to/embed/${currentMovie.kind === 'tv series' ? 'tv' : 'movie'}/tt${currentMovie.imdb_id}`}
+                                        src={`https://vidsrc-embed.ru/embed/${currentMovie.kind === 'tv series' ? 'tv' : 'movie'}?imdb=tt${currentMovie.imdb_id}${user && profile?.nationality ? `&ds_lang=${profile.nationality}` : ''}`}
                                         style={{ width: '100%', height: '100%', border: 'none' }}
                                         allowFullScreen
                                         allow="autoplay; encrypted-media; fullscreen"
@@ -167,7 +250,7 @@ export const MovieDetails = ({ movie, onClose }: MovieDetailsProps) => {
                                     <div className="modal-header-content">
                                         <h2 className="modal-title">{currentMovie.title}</h2>
                                         <div className="modal-meta-row">
-                                            <span className="match-badge">{(currentMovie.score * 100).toFixed(0)}% Match</span>
+                                            <span className="match-badge">{(currentMovie.score * 100).toFixed(0)}% {t.match}</span>
                                             <span className="meta-item"><Calendar size={14} /> {currentMovie.year || 'N/A'}</span>
                                             <span className="hd-badge">HD</span>
                                         </div>
@@ -195,7 +278,7 @@ export const MovieDetails = ({ movie, onClose }: MovieDetailsProps) => {
                                                 onMouseOver={(e) => (e.currentTarget.style.transform = 'scale(1.05)')}
                                                 onMouseOut={(e) => (e.currentTarget.style.transform = 'scale(1)')}
                                             >
-                                                <Play fill="black" size={24} /> Play
+                                                <Play fill="black" size={24} /> {t.play}
                                             </button>
                                         </div>
                                     </div>
@@ -227,7 +310,7 @@ export const MovieDetails = ({ movie, onClose }: MovieDetailsProps) => {
 
                             {/* Similar Films Placeholder */}
                             <div className="similar-section">
-                                <h3 className="similar-title">More Like This</h3>
+                                <h3 className="similar-title">{t.moreLikeThis}</h3>
                                 <div className="similar-grid">
                                     {similar.length > 0 ? (
                                         similar.map((simMovie, idx) => (

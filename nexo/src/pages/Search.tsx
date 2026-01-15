@@ -12,6 +12,7 @@ export const Search = () => {
     const [defaultMovies, setDefaultMovies] = useState<Movie[]>([]); // Store default blockbusters
     const [loading, setLoading] = useState(false);
     const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null);
+    const [isDiscovery, setIsDiscovery] = useState(false);
 
     const [limit, setLimit] = useState(20);
     const [hasMore, setHasMore] = useState(true);
@@ -39,13 +40,9 @@ export const Search = () => {
             setLimit(20); // Reset limit
             setHasMore(true);
             if (query.trim().length > 1) {
-                performSearch(query, 20);
+                performSearch(query, 20, isDiscovery);
             } else if (query.trim().length === 0) {
-                // Revert to defaults if query is cleared, re-fetch defaults if needed or just use cached
-                // We better re-fetch to respect 'limit' if we implemented pagination for defaults properly
-                // For simplicity, just reset to initial defaults
-                // Actually, if user scrolls on default view, we want more defaults.
-                // So let's fetch defaults with limit 20
+                setIsDiscovery(false);
                 performDefaultFetch(20);
             }
         }, 500);
@@ -57,17 +54,18 @@ export const Search = () => {
     useEffect(() => {
         if (limit > 20) {
             if (query.trim().length > 1) {
-                performSearch(query, limit);
+                performSearch(query, limit, isDiscovery);
             } else {
                 performDefaultFetch(limit);
             }
         }
     }, [limit]);
 
-    const performSearch = async (q: string, l: number) => {
+    const performSearch = async (q: string, l: number, external: boolean = false) => {
         if (l === 20) setLoading(true); // Only show main loader on initial search
+        setIsDiscovery(external);
         try {
-            const data = await searchMovies(q, l);
+            const data = await searchMovies(q, l, external);
             // If we got back same or less then requested limit (and previous was less), we might be done
             // But since 'limit' is total requested, we just replace results.
             if (data.results.length < l) setHasMore(false);
@@ -118,7 +116,7 @@ export const Search = () => {
 
 
     return (
-        <div className="search-page container fade-in">
+        <div className={`search-page container fade-in ${isDiscovery ? 'discovery-active' : ''}`}>
             <div className="search-bar-sticky">
                 <div className="search-input-box">
                     <SearchIcon className="search-icon-input" size={24} />
@@ -133,6 +131,18 @@ export const Search = () => {
 
                     <div className="search-actions">
                         {loading && <Loader2 className="animate-spin" size={20} color="#666" />}
+
+                        {!loading && query.length > 2 && (
+                            <button
+                                className="wink-btn"
+                                onClick={() => performSearch(query, 10, true)}
+                                title="Discovery Mode: Search External and Show Missing"
+                                style={{ marginRight: '8px', cursor: 'pointer', background: 'none', border: 'none', fontSize: '18px', color: '#888' }}
+                            >
+                                ;)
+                            </button>
+                        )}
+
                         {query && !loading && (
                             <button className="clear-btn" onClick={() => setQuery('')}>
                                 <X size={20} />
