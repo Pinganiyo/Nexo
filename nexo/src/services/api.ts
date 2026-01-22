@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { supabase } from '../lib/supabase';
 
-const API_BASE = "http://localhost:8000/api/v1";
+const API_BASE = `http://${window.location.hostname}:8000/api/v1`;
 
 export const api = axios.create({
   baseURL: API_BASE,
@@ -31,19 +31,33 @@ export interface SearchResponse {
 }
 
 // Helper to map Supabase snake_case results to our Camel/Interface shape
-const mapSupabaseToMovie = (item: any): Movie => ({
-  id: item.id,
-  title: item.title,
-  year: item.year,
-  genres: item.genres || "Unknown",
-  score: item.similarity || item.score || 0, // Use similarity if available (search), else quality score
-  plot_outline: item.plot_outline || "",
-  cover_url: item.cover_url,
-  full_cover_url: item.full_cover_url,
-  poster_url: item.cover_url,
-  imdb_id: item.imdb_id,
-  kind: item.kind
-});
+// Helper to map Supabase snake_case results to our Camel/Interface shape
+const mapSupabaseToMovie = (item: any): Movie => {
+  // Determine score: Similarity (0-1) > Rating (0-10) > Score column
+  let finalScore = 0;
+  if (item.similarity !== undefined) {
+    finalScore = item.similarity;
+  } else if (item.rating !== undefined) {
+    finalScore = item.rating / 10.0; // Normalize 0-10 to 0-1
+  } else if (item.score !== undefined) {
+    // Score might be 0-10 or 0-1 depending on legacy
+    finalScore = item.score > 1 ? item.score / 10.0 : item.score;
+  }
+
+  return {
+    id: item.id,
+    title: item.title,
+    year: item.year,
+    genres: item.genres || "Unknown",
+    score: finalScore,
+    plot_outline: item.plot_outline || "",
+    cover_url: item.cover_url,
+    full_cover_url: item.full_cover_url,
+    poster_url: item.cover_url,
+    imdb_id: item.imdb_id,
+    kind: item.kind
+  };
+};
 
 // SEMANTIC SEARCH: Keep using the Python API (Needs text-to-vector)
 export const searchMovies = async (query: string, limit: number = 20, external: boolean) => {
@@ -72,7 +86,9 @@ export const getMoviesByGenre = async (genre: string, limit: number = 20) => {
       .select('*')
       .ilike('genres', `%${genre}%`) // Case insensitive fuzzy match
       .not('cover_url', 'is', null) // Ensure images
-      .order('rating', { ascending: false }) // Sort by quality (rating)
+      .not('score', 'is', null) // Ensure score exists
+      .neq('score', 0) // Ensure score is not 0
+      .order('score', { ascending: false }) // Sort by score
       .limit(limit);
 
     if (error) throw error;
@@ -149,8 +165,10 @@ export const getBlockbusters = async (limit: number = 20) => {
     const { data, error } = await supabase
       .from('movies')
       .select('*')
-      .not('cover_url', 'is', null) // Ensure we have images
-      .order('score', { ascending: false }) // Sort by quality/popularity
+      .not('cover_url', 'is', null)
+      .not('score', 'is', null)
+      .neq('score', 0)
+      .order('score', { ascending: false }) // Sort by score
       .limit(limit);
 
     if (error) throw error;
@@ -168,3 +186,25 @@ export const getBlockbusters = async (limit: number = 20) => {
     return { query: "Error", results: [], total_found: 0 };
   }
 };
+
+export const getUserRecommendations = async (userId: string, limit: number = 5) => {
+  try {
+    const response = await api.get<SearchResponse>(`/recommendations/user/${userId}`, {
+      params: { top_k: limit }
+    });
+    return response.data;
+  } catch (err) {
+    console.error("User Recs Error:", err);
+    return { query: "Error", results: [], total_found: 0 };
+  }
+}
+
+export const getUserDiscovery = async (userId: string) => {
+  try {
+    const response = await api.get(`/recommendations/user/${userId}/discovery`);
+    return response.data;
+  } catch (err) {
+    console.error("User Discovery Error:", err);
+    return null;
+  }
+}

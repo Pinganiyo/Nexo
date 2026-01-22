@@ -93,17 +93,7 @@ export const MovieDetails = ({ movie, onClose }: MovieDetailsProps) => {
 
     const handlePlay = () => {
         setIsPlaying(true);
-        startWatchTimer();
-    };
-
-    const startWatchTimer = () => {
-        if (watchTimerRef.current) clearTimeout(watchTimerRef.current);
-        hasLoggedRef.current = false;
-
-        // Set timer for 5 seconds
-        watchTimerRef.current = window.setTimeout(() => {
-            logWatchHistory();
-        }, 5000);
+        logWatchHistory(); // Log immediately when playback starts
     };
 
     const logWatchHistory = async () => {
@@ -127,9 +117,6 @@ export const MovieDetails = ({ movie, onClose }: MovieDetailsProps) => {
 
     // Cleanup timer on unmount or stop playing
     useEffect(() => {
-        if (!isPlaying && watchTimerRef.current) {
-            clearTimeout(watchTimerRef.current);
-        }
         return () => {
             if (watchTimerRef.current) clearTimeout(watchTimerRef.current);
         };

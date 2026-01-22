@@ -6,6 +6,8 @@ import { User, Session } from '@supabase/supabase-js';
 export interface UserProfile {
     id: string;
     nationality?: string;
+    avatar_url?: string;
+    username?: string;
 }
 
 interface AuthContextType {
@@ -34,14 +36,19 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     const fetchProfile = async (userId: string) => {
         try {
-            const { data, error } = await supabase
+            const { data } = await supabase
                 .from('profiles')
-                .select('nationality')
+                .select('nationality, avatar_url, username')
                 .eq('id', userId)
                 .single();
 
             if (data) {
-                setProfile({ id: userId, nationality: data.nationality });
+                setProfile({
+                    id: userId,
+                    nationality: data.nationality,
+                    avatar_url: data.avatar_url,
+                    username: data.username
+                });
             } else {
                 setProfile({ id: userId, nationality: 'en' }); // Default
             }

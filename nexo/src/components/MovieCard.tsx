@@ -50,7 +50,7 @@ export const MovieCard = ({ movie, index, onClick }: MovieCardProps) => {
                 scale: 1.15,
                 transition: { duration: 0.3, delay: 0.3 } // Add delay to prevent accidental triggers
             }}
-            className="netflix-card"
+            className="nexo-card"
             onClick={() => onClick?.(movie)}
         >
             <div className="card-image-container">
@@ -80,7 +80,7 @@ export const MovieCard = ({ movie, index, onClick }: MovieCardProps) => {
                             <span className="card-year">{movie.year || 'N/A'}</span>
                         </div>
                         <div className="card-genres">
-                            {movie.genres.split(',').slice(0, 2).map((g, i) => (
+                            {movie.genres && movie.genres.split(',').slice(0, 2).map((g, i) => (
                                 <span key={i} className="card-genre">{g.trim()}</span>
                             ))}
                         </div>

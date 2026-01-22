@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
-import { getBlockbusters, getMoviesByGenre, Movie, getSimilarByImdbId } from '../services/api';
+import { getBlockbusters, getMoviesByGenre, Movie, getUserRecommendations, getUserDiscovery } from '../services/api'; // Added getUserDiscovery
 import { MovieCard } from '../components/MovieCard';
 import { Play, Info } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { supabase } from '../lib/supabase';
 import './Home.css';
 
 import { MovieDetails } from '../components/MovieDetails';
@@ -22,11 +21,15 @@ export const Home = () => {
     const [personalRecs, setPersonalRecs] = useState<Movie[]>([]);
     const [personalReason, setPersonalReason] = useState<string>("");
 
+    // New State for Discovery
+    const [discovery, setDiscovery] = useState<any>(null);
+
     const { user, profile } = useAuth();
     const t = getTranslation(profile?.nationality);
 
     useEffect(() => {
         const fetchContent = async () => {
+            // ... existing block ...
             const start = performance.now();
             try {
                 // Fetch all rows in parallel for maximum speed
@@ -75,31 +78,34 @@ export const Home = () => {
         const fetchPersonalRecs = async () => {
             if (!user) {
                 setPersonalRecs([]);
+                setDiscovery(null);
                 return;
             }
 
             try {
-                // Get last watched movie
-                const { data, error } = await supabase
-                    .from('watch_history')
-                    .select('movie_id')
-                    .eq('user_id', user.id)
-                    .order('viewed_at', { ascending: false })
-                    .limit(1);
+                // 1. General Recs
+                const recData = await getUserRecommendations(user.id, 15);
 
-                if (data && data.length > 0) {
-                    const lastMovieId = data[0].movie_id;
-                    const recs = await getSimilarByImdbId(lastMovieId);
-                    setPersonalRecs(recs.results);
-                    setPersonalReason(`${t.becauseYouWatched} ${recs.query}`);
+                if (recData && recData.results && recData.results.length > 0) {
+                    setPersonalRecs(recData.results);
+                    setPersonalReason(t.recommended);
+                } else {
+                    setPersonalRecs([]);
                 }
+
+                // 2. Discovery Sections
+                const discData = await getUserDiscovery(user.id);
+                if (discData) {
+                    setDiscovery(discData);
+                }
+
             } catch (err) {
                 console.error("Error fetching personal recs:", err);
             }
         };
 
         fetchPersonalRecs();
-    }, [user, selectedMovie]); // Re-fetch when modal closes (might have watched something new)
+    }, [user, selectedMovie, t]); // Re-fetch if user, selection, or language changes
 
     const handleMovieClick = (movie: Movie) => {
         setSelectedMovie(movie);
@@ -138,13 +144,32 @@ export const Home = () => {
                 </div>
             )}
 
-            {/* ROWS */}
+            {/* ROWS */}{/* Personal Recs */}
             {personalRecs.length > 0 && (
                 <Row title={personalReason} movies={personalRecs} onMovieClick={handleMovieClick} />
             )}
+
             <Row title={t.trending} movies={trending} onMovieClick={handleMovieClick} />
             <Row title={t.scifi} movies={scifi} onMovieClick={handleMovieClick} />
             <Row title={t.action} movies={action} onMovieClick={handleMovieClick} />
+
+            {/* Discovery: Because You Watched */}
+            {discovery?.last_watched?.results?.length > 0 && (
+                <Row
+                    title={`${t.becauseYouWatched} ${discovery.last_watched.title}`}
+                    movies={discovery.last_watched.results}
+                    onMovieClick={handleMovieClick}
+                />
+            )}
+
+            {/* Discovery: Top Genre */}
+            {discovery?.top_genre?.results?.length > 0 && (
+                <Row
+                    title={`${t.becauseYouLiked} ${discovery.top_genre.genre}`}
+                    movies={discovery.top_genre.results}
+                    onMovieClick={handleMovieClick}
+                />
+            )}
 
             {/* MOVIE DETAILS MODAL */}
             <MovieDetails movie={selectedMovie} onClose={() => setSelectedMovie(null)} />

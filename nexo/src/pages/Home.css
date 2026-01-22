@@ -8,7 +8,7 @@
 /* HERO / BILLBOARD */
 .hero-billboard {
     position: relative;
-    height: 85vh;
+    height: 70vh;
     /* Large immersive hero */
     width: 100%;
     color: #fff;
@@ -139,7 +139,12 @@
 }
 
 .row-item {
-    min-width: 200px;
+    width: 200px;
+    /* Fixed width to ensure uniformity */
+    height: 300px;
+    /* Enforce height based on 2:3 aspect ratio */
+    flex: 0 0 auto;
+    /* Prevent growing or shrinking */
     transition: transform 0.3s ease;
     will-change: transform;
     /* Optimize paint */

@@ -220,6 +220,59 @@ def get_similar_movies_by_imdb(
         raise HTTPException(status_code=500, detail=f"Failed to fetch external movie: {str(e)}")
 
 
+@router.get("/user/{user_id}", response_model=RecommendationResponse)
+@limiter.limit("30/minute")
+def get_user_recommendations(
+    request: Request,
+    user_id: str,
+    top_k: int = Query(5, ge=1, le=20, description="Número de recomendaciones"),
+    strategy: str = Query("optimized")
+):
+    """
+    Obtiene recomendaciones personalizadas basadas en el historial del usuario.
+    Regla: Si el usuario ha visto < 2 películas, devuelve lista vacía (o error 404 manejado por frontend).
+    """
+    recommender = get_recommender(strategy)
+    
+    try:
+        results = recommender.recommend_for_user(user_id, top_k)
+        
+        # If no results (maybe history < 2), we return empty list but success status
+        return RecommendationResponse(
+            query=f"User History Recommendation: {user_id}",
+            results=results,
+            total_found=len(results)
+        )
+        
+    except Exception as e:
+        print(f"User Rec Error: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Error generando recomendaciones de usuario: {str(e)}"
+        )
+
+
+@router.get("/user/{user_id}/discovery")
+@limiter.limit("30/minute")
+def get_user_discovery(
+    request: Request,
+    user_id: str,
+    strategy: str = Query("optimized")
+):
+    """
+    Returns extra personalized rows:
+    - Because you watched X
+    - Top Genre Y
+    """
+    recommender = get_recommender(strategy)
+    try:
+        data = recommender.get_discovery_sections(user_id)
+        return data
+    except Exception as e:
+        print(f"User Discovery Error: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 
 @router.get("/search", response_model=RecommendationResponse)
 @limiter.limit("30/minute")

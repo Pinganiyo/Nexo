@@ -51,7 +51,7 @@ button {
 /* Utilities */
 .container {
   max-width: 1400px;
-  /* Wider for Netflix style */
+  /* Wider for nexo style */
   margin: 0 auto;
   padding: 0 4%;
 }

@@ -7,7 +7,7 @@ import './Navbar.css';
 
 export const Navbar = () => {
     const [scrolled, setScrolled] = useState(false);
-    const { user, signOut } = useAuth();
+    const { user, signOut, profile } = useAuth();
     const [showAuthModal, setShowAuthModal] = useState(false);
     const [showProfileMenu, setShowProfileMenu] = useState(false);
 
@@ -46,7 +46,7 @@ export const Navbar = () => {
                         <div className="nav-profile" onMouseEnter={() => setShowProfileMenu(true)} onMouseLeave={() => setShowProfileMenu(false)}>
                             <div className="profile-trigger">
                                 <img
-                                    src={user.user_metadata.avatar_url || "https://upload.wikimedia.org/wikipedia/commons/0/0b/Netflix-avatar.png"}
+                                    src={profile?.avatar_url || user.user_metadata.avatar_url || "https://upload.wikimedia.org/wikipedia/commons/0/0b/Netflix-avatar.png"}
                                     alt="Profile"
                                     className="profile-avatar"
                                 />
@@ -56,8 +56,11 @@ export const Navbar = () => {
                                 <div className="profile-dropdown">
                                     <div className="dropdown-arrow"></div>
                                     <div className="dropdown-item user-info">
-                                        Hello, {user.user_metadata.full_name || 'User'}
+                                        Hello, {profile?.username || user.user_metadata.full_name || 'User'}
                                     </div>
+                                    <NavLink to="/profile" className="dropdown-item" style={{ textDecoration: 'none', color: 'inherit' }}>
+                                        Manage Profile
+                                    </NavLink>
                                     <div className="dropdown-divider"></div>
                                     <button className="dropdown-item" onClick={handleSignOut}>
                                         Sign out of Nexo

@@ -24,7 +24,7 @@ def get_recommender(strategy: str = "optimized") -> MovieRecommender:
         # but the simplistic check here might need adjustment if we want to be strict.
         # For now, we trust MovieRecommender.__init__ to handle loading.
         
-        print(f"🏭 Loading Recommender for strategy: {strategy}")
+        print(f"[INFO] Loading Recommender for strategy: {strategy}")
         _recommenders[strategy] = MovieRecommender(strategy=strategy)
     
     return _recommenders[strategy]

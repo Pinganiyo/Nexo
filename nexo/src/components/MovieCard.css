@@ -1,4 +1,4 @@
-.netflix-card {
+.nexo-card {
     position: relative;
     width: 100%;
     aspect-ratio: 2/3;
@@ -13,7 +13,7 @@
 }
 
 /* On hover, bring to front */
-.netflix-card:hover {
+.nexo-card:hover {
     z-index: 99;
     transition: z-index 0s step-start;
 }
@@ -28,7 +28,7 @@
     transition: box-shadow 0.3s ease, border-radius 0.3s ease;
 }
 
-.netflix-card:hover .card-image-container {
+.nexo-card:hover .card-image-container {
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
     border-radius: 6px;
 }
@@ -81,7 +81,7 @@
     padding: 1rem;
 }
 
-.netflix-card:hover .card-overlay {
+.nexo-card:hover .card-overlay {
     opacity: 1;
 }
 
@@ -107,7 +107,7 @@
 
 .match-score {
     color: #46d369;
-    /* Netflix Match Green */
+    /* nexo Match Green */
     font-weight: 700;
 }
 
